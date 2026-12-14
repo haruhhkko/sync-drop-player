@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SyncDrop — INMU KING 指定時刻シンクロプレイヤー</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-icon">⏱️</span>
+      <div>
+        <h1>SyncDrop — INMU KING</h1>
+        <p class="subtitle">【MV】INMU KING（修正版）/ YAJU-MC 専用 指定時刻シンクロプレイヤー</p>
+      </div>
+    </div>
+    <div class="live-clock-card">
+      <span class="clock-label">現在時刻</span>
+      <span id="liveClock" class="mono clock-value">--:--:--</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Left / Top: Video & Drop Point -->
+    <section class="panel video-panel">
+      <div class="panel-header">
+        <h2><span class="step-badge">1</span> 動画</h2>
+        <span class="hint-text">【MV】INMU KING（修正版）</span>
+      </div>
+
+      <div id="dropZone" class="video-stage has-video">
+        <video id="videoPlayer" src="videos/inmu-king.mp4" preload="auto" playsinline></video>
+        <div id="standbyOverlay" class="standby-overlay" hidden>待機中...</div>
+        <div id="dropBanner" class="drop-banner" hidden>🎯 TARGET MOMENT!</div>
+      </div>
+      <audio id="standbyBgm" src="audio/blue-skies.m4a" preload="auto" loop></audio>
+    </section>
+
+    <!-- Right / Bottom: Target Time & Sync Control -->
+    <section class="panel sync-panel">
+      <div class="panel-header">
+        <h2><span class="step-badge">2</span> 目標時刻とシンクロ設定</h2>
+      </div>
+
+      <div class="preset-section">
+        <span class="control-label">プリセット:</span>
+        <div class="preset-buttons">
+          <button type="button" id="presetNewYearBtn" class="btn btn-newyear">
+            🎍 年越し (<span id="newYearLabel">2027/01/01 00:00:00</span>)
+          </button>
+          <button type="button" id="preset15sBtn" class="btn btn-ghost btn-sm" title="動作確認用">
+            +15秒後 (テスト)
+          </button>
+          <button type="button" id="preset1mBtn" class="btn btn-ghost btn-sm" title="動作確認用">
+            +1分後 (テスト)
+          </button>
+          <div class="custom-minute-group">
+            <input type="number" id="customMinutesInput" class="mono custom-min-input" min="0.1" step="1" value="5" aria-label="分数" />
+            <button type="button" id="presetCustomMinBtn" class="btn btn-ghost btn-sm">
+              分後
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="targetDateTimeInput">目標時刻（自由に設定可能・秒単位）</label>
+        <input type="datetime-local" id="targetDateTimeInput" step="1" class="mono" />
+      </div>
+
+      <div class="schedule-summary">
+        <div class="summary-item">
+          <span class="summary-label">再生開始予定時刻</span>
+          <span id="startClockDisplay" class="mono summary-value">--:--:--</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">目標到達時刻</span>
+          <span id="targetClockDisplay" class="mono summary-value">--:--:--</span>
+        </div>
+      </div>
+
+      <div class="countdown-box" id="countdownBox">
+        <div class="countdown-row">
+          <span class="countdown-label" id="countdownLabel">スタンバイ待機中</span>
+          <span id="countdownMain" class="mono countdown-main">--:--:--</span>
+        </div>
+        <div class="countdown-subrow">
+          <span id="countdownSub" class="mono">動画と目標時刻を設定して「スタンバイ開始」を押してください</span>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button type="button" id="armSyncBtn" class="btn btn-primary btn-lg">
+          🚀 スタンバイ開始
+        </button>
+        <button type="button" id="cancelSyncBtn" class="btn btn-danger btn-lg" hidden>
+          ⏹ キャンセル
+        </button>
+      </div>
+
+      <p class="note-text">
+        ※ ブラウザの自動再生制限を回避するため、「スタンバイ開始」をクリックした時点で音声付き再生の許可を取得します。スタンバイ中はタブを開いたままにしてください。
+      </p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
