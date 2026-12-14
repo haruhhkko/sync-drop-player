@@ -64,15 +64,13 @@ body {
   gap: 14px;
 }
 
-.brand-icon {
-  font-size: 2rem;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border);
+.brand-icon-img {
   width: 52px;
   height: 52px;
-  display: grid;
-  place-items: center;
   border-radius: 14px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .brand h1 {
