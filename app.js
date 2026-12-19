@@ -156,17 +156,6 @@
     videoPlayer.currentTime = 0;
   }
 
-  async function waitForMetadata() {
-    if (videoPlayer.readyState >= 1) return;
-    await new Promise((resolve) => {
-      const onMeta = () => {
-        videoPlayer.removeEventListener('loadedmetadata', onMeta);
-        resolve();
-      };
-      videoPlayer.addEventListener('loadedmetadata', onMeta);
-    });
-  }
-
   async function startVideoPlayback(offsetSec) {
     playbackStartedAtMs = Date.now();
     lastHardSeekMs = playbackStartedAtMs;
@@ -175,7 +164,15 @@
     videoPlayer.muted = false;
 
     if (offsetSec > 0.05) {
-      videoPlayer.currentTime = offsetSec;
+      if (videoPlayer.readyState >= 1) {
+        videoPlayer.currentTime = offsetSec;
+      } else {
+        const onMeta = () => {
+          videoPlayer.removeEventListener('loadedmetadata', onMeta);
+          videoPlayer.currentTime = Math.max(0, (Date.now() - (getTargetTimestamp() - DROP_OFFSET_SEC * 1000)) / 1000);
+        };
+        videoPlayer.addEventListener('loadedmetadata', onMeta);
+      }
     }
 
     try {
@@ -185,7 +182,7 @@
     }
   }
 
-  async function armSync() {
+  function armSync() {
     const targetMs = getTargetTimestamp();
     if (!targetMs) {
       alert('目標時刻を正しく設定してください。');
@@ -217,30 +214,33 @@
     cancelSyncBtn.hidden = false;
 
     if (now >= startMs) {
-      // Already past ideal start time: seek directly to current offset and play immediately
+      // Already past ideal start time: call play() synchronously inside click handler for iOS/LINE WebView
       stopStandbyBgm();
       standbyOverlay.hidden = true;
       videoPlayer.style.opacity = '1';
-      if (videoPlayer.readyState < 1) {
-        await waitForMetadata();
-      }
-      const offsetSec = Math.max(0, (Date.now() - startMs) / 1000);
+      const offsetSec = Math.max(0, (now - startMs) / 1000);
       syncState = 'playing';
       setCountdownClass('playing');
-      await startVideoPlayback(offsetSec);
+      startVideoPlayback(offsetSec);
     } else {
-      // Unlock unmuted video element during user gesture, then wait for startMs
-      try {
-        videoPlayer.muted = false;
-        videoPlayer.volume = 0;
-        await videoPlayer.play();
-        videoPlayer.pause();
-        videoPlayer.volume = 1;
-      } catch {
-        videoPlayer.muted = false;
-        videoPlayer.volume = 1;
+      // Unlock video element synchronously during user gesture, then wait for startMs
+      videoPlayer.muted = false;
+      videoPlayer.volume = 0;
+      const unlockPromise = videoPlayer.play();
+      if (unlockPromise && typeof unlockPromise.then === 'function') {
+        unlockPromise
+          .then(() => {
+            if (syncState === 'armed') {
+              videoPlayer.pause();
+              videoPlayer.currentTime = 0;
+              videoPlayer.volume = 1;
+            }
+          })
+          .catch(() => {
+            videoPlayer.muted = false;
+            videoPlayer.volume = 1;
+          });
       }
-      videoPlayer.currentTime = 0;
       syncState = 'armed';
       setCountdownClass('armed');
 
