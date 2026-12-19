@@ -37,6 +37,8 @@
   let playbackStartedAtMs = 0;
   let lastHardSeekMs = 0;
   let preloadedBlobUrl = null;
+  let dropBannerTimer = null;
+  let preloadHideTimer = null;
   const domCache = {};
 
   function setTextCached(el, key, value) {
@@ -76,7 +78,12 @@
       preloadedBlobUrl = URL.createObjectURL(blob);
 
       preloadPercent.hidden = true;
+      preloadChorusBadge.textContent = '✓ 読み込み完了';
       preloadChorusBadge.hidden = false;
+      if (preloadHideTimer) clearTimeout(preloadHideTimer);
+      preloadHideTimer = setTimeout(() => {
+        preloadChorusBadge.hidden = true;
+      }, 3500);
 
       if (syncState === 'idle' || syncState === 'armed') {
         const wasPaused = videoPlayer.paused;
@@ -191,6 +198,10 @@
   function disarmSync() {
     syncState = 'idle';
     setCountdownClass(null);
+    if (dropBannerTimer) {
+      clearTimeout(dropBannerTimer);
+      dropBannerTimer = null;
+    }
     dropBanner.hidden = true;
     standbyOverlay.hidden = true;
     standbyOverlay.style.opacity = '1';
@@ -420,6 +431,10 @@
         syncState = 'hit';
         setCountdownClass('hit');
         dropBanner.hidden = false;
+        if (dropBannerTimer) clearTimeout(dropBannerTimer);
+        dropBannerTimer = setTimeout(() => {
+          dropBanner.hidden = true;
+        }, 3500);
         setTextCached(countdownLabel, 'label', '目標到達！');
         setTextCached(countdownMain, 'main', '00:00:00.0');
         setTextCached(countdownSub, 'sub', 'ターゲット時刻に到達しました！再生を継続中');
