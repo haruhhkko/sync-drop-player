@@ -36,6 +36,7 @@
   let syncState = 'idle'; // 'idle' | 'armed' | 'playing' | 'hit'
   let playbackStartedAtMs = 0;
   let lastHardSeekMs = 0;
+  let preloadedBlobUrl = null;
   const domCache = {};
 
   function setTextCached(el, key, value) {
@@ -45,41 +46,48 @@
     }
   }
 
-  function updatePreloadStatus() {
-    const duration = videoPlayer.duration;
-    if (!Number.isFinite(duration) || duration <= 0) {
-      setTextCached(preloadPercent, 'preloadPct', '先読み中... 0%');
-      if (preloadPercent.hidden) preloadPercent.hidden = false;
-      if (!preloadChorusBadge.hidden) preloadChorusBadge.hidden = true;
-      return;
-    }
+  async function startVideoPreload() {
+    try {
+      const response = await fetch('videos/inmu-king.mp4');
+      if (!response.ok || !response.body) return;
 
-    const buf = videoPlayer.buffered;
-    let totalBuffered = 0;
-    let chorusReady = false;
-    for (let i = 0; i < buf.length; i++) {
-      const start = buf.start(i);
-      const end = buf.end(i);
-      totalBuffered += end - start;
-      if (start <= 1 && end >= DROP_OFFSET_SEC) {
-        chorusReady = true;
+      const totalBytes = Number(response.headers.get('Content-Length')) || 0;
+      const reader = response.body.getReader();
+      const chunks = [];
+      let receivedBytes = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        receivedBytes += value.byteLength;
+
+        if (totalBytes > 0) {
+          const percent = Math.min(99, Math.floor((receivedBytes / totalBytes) * 100));
+          setTextCached(preloadPercent, 'preloadPct', `先読み中... ${percent}%`);
+          // 58.2s / 242.7s is ~24%; show chorus-ready once >= 28% is buffered
+          if (percent >= 28 && preloadChorusBadge.hidden) {
+            preloadChorusBadge.hidden = false;
+          }
+        }
       }
-    }
 
-    const percent = Math.min(100, Math.round((totalBuffered / duration) * 100));
-    const complete = totalBuffered >= duration - 0.5 || percent >= 100;
+      const blob = new Blob(chunks, { type: 'video/mp4' });
+      preloadedBlobUrl = URL.createObjectURL(blob);
 
-    if (complete) {
-      if (!preloadPercent.hidden) preloadPercent.hidden = true;
-    } else {
-      if (preloadPercent.hidden) preloadPercent.hidden = false;
-      setTextCached(preloadPercent, 'preloadPct', `先読み中... ${percent}%`);
-    }
+      preloadPercent.hidden = true;
+      preloadChorusBadge.hidden = false;
 
-    if (chorusReady || complete) {
-      if (preloadChorusBadge.hidden) preloadChorusBadge.hidden = false;
-    } else {
-      if (!preloadChorusBadge.hidden) preloadChorusBadge.hidden = true;
+      if (syncState === 'idle' || syncState === 'armed') {
+        const wasPaused = videoPlayer.paused;
+        videoPlayer.src = preloadedBlobUrl;
+        videoPlayer.load();
+        if (!wasPaused) {
+          videoPlayer.play().catch(() => {});
+        }
+      }
+    } catch (err) {
+      console.warn('Preload failed:', err);
     }
   }
 
@@ -193,7 +201,12 @@
     armSyncBtn.disabled = false;
     videoPlayer.playbackRate = 1;
     videoPlayer.pause();
-    videoPlayer.currentTime = 0;
+    if (preloadedBlobUrl && !videoPlayer.src.startsWith('blob:')) {
+      videoPlayer.src = preloadedBlobUrl;
+      videoPlayer.load();
+    } else {
+      videoPlayer.currentTime = 0;
+    }
   }
 
   async function startVideoPlayback(offsetSec) {
@@ -338,7 +351,6 @@
   function tick() {
     const nowMs = Date.now();
     setTextCached(liveClockEl, 'liveClock', formatTimeOnly(new Date(nowMs)));
-    updatePreloadStatus();
 
     const targetMs = getTargetTimestamp();
     const startMs = targetMs ? targetMs - DROP_OFFSET_SEC * 1000 : null;
@@ -426,9 +438,7 @@
 
   // Initialize
   applyNewYearPreset();
-  videoPlayer.addEventListener('progress', updatePreloadStatus);
-  videoPlayer.addEventListener('loadedmetadata', updatePreloadStatus);
-  videoPlayer.addEventListener('canplaythrough', updatePreloadStatus);
+  startVideoPreload();
 
   // Only use the background Web Worker when the tab is hidden or inactive
   // so it never duplicates work during normal foreground rendering
