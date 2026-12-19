@@ -249,6 +249,31 @@ video {
   display: none;
 }
 
+.preload-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 18px;
+}
+
+.preload-percent {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.preload-percent[hidden] {
+  display: none;
+}
+
+.preload-chorus {
+  font-size: 0.75rem;
+  color: var(--success);
+}
+
+.preload-chorus[hidden] {
+  display: none;
+}
+
 @keyframes pulsePop {
   0% { transform: translateX(-50%) scale(0.75); opacity: 0; }
   60% { transform: translateX(-50%) scale(1.08); opacity: 1; }

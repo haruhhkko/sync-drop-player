@@ -11,6 +11,8 @@
   const standbyOverlay = document.getElementById('standbyOverlay');
   const standbyBgm = document.getElementById('standbyBgm');
   const dropBanner = document.getElementById('dropBanner');
+  const preloadPercent = document.getElementById('preloadPercent');
+  const preloadChorusBadge = document.getElementById('preloadChorusBadge');
 
   const presetNewYearBtn = document.getElementById('presetNewYearBtn');
   const newYearLabel = document.getElementById('newYearLabel');
@@ -40,6 +42,44 @@
     if (domCache[key] !== value) {
       domCache[key] = value;
       el.textContent = value;
+    }
+  }
+
+  function updatePreloadStatus() {
+    const duration = videoPlayer.duration;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      setTextCached(preloadPercent, 'preloadPct', '先読み中... 0%');
+      if (preloadPercent.hidden) preloadPercent.hidden = false;
+      if (!preloadChorusBadge.hidden) preloadChorusBadge.hidden = true;
+      return;
+    }
+
+    const buf = videoPlayer.buffered;
+    let totalBuffered = 0;
+    let chorusReady = false;
+    for (let i = 0; i < buf.length; i++) {
+      const start = buf.start(i);
+      const end = buf.end(i);
+      totalBuffered += end - start;
+      if (start <= 1 && end >= DROP_OFFSET_SEC) {
+        chorusReady = true;
+      }
+    }
+
+    const percent = Math.min(100, Math.round((totalBuffered / duration) * 100));
+    const complete = totalBuffered >= duration - 0.5 || percent >= 100;
+
+    if (complete) {
+      if (!preloadPercent.hidden) preloadPercent.hidden = true;
+    } else {
+      if (preloadPercent.hidden) preloadPercent.hidden = false;
+      setTextCached(preloadPercent, 'preloadPct', `先読み中... ${percent}%`);
+    }
+
+    if (chorusReady || complete) {
+      if (preloadChorusBadge.hidden) preloadChorusBadge.hidden = false;
+    } else {
+      if (!preloadChorusBadge.hidden) preloadChorusBadge.hidden = true;
     }
   }
 
@@ -298,6 +338,7 @@
   function tick() {
     const nowMs = Date.now();
     setTextCached(liveClockEl, 'liveClock', formatTimeOnly(new Date(nowMs)));
+    updatePreloadStatus();
 
     const targetMs = getTargetTimestamp();
     const startMs = targetMs ? targetMs - DROP_OFFSET_SEC * 1000 : null;
@@ -385,6 +426,9 @@
 
   // Initialize
   applyNewYearPreset();
+  videoPlayer.addEventListener('progress', updatePreloadStatus);
+  videoPlayer.addEventListener('loadedmetadata', updatePreloadStatus);
+  videoPlayer.addEventListener('canplaythrough', updatePreloadStatus);
 
   // Only use the background Web Worker when the tab is hidden or inactive
   // so it never duplicates work during normal foreground rendering
